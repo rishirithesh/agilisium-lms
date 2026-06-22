@@ -4,11 +4,15 @@ import * as bcrypt from 'bcryptjs';
 import { registerSchema } from '@/schemas';
 import { sendTemplateEmail } from '@/lib/email-templates';
 import { removeOTP } from '@/lib/otp';
+import { normalizeEmail } from '@/lib/utils';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    console.log(`[AUTH] Registration attempt for email: ${body.email}`);
+    const rawBody = await req.json();
+    const email = typeof rawBody.email === 'string' ? normalizeEmail(rawBody.email) : '';
+    const body = { ...rawBody, email };
+
+    console.log(`[AUTH] Registration attempt for email: ${email}`);
 
     // Validate input schema
     const validation = registerSchema.safeParse(body);
@@ -25,11 +29,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const { email, name, password } = validation.data;
-    console.log(`[AUTH] Validation passed for ${email}`);
+    const { name, password } = validation.data;
+    const normalizedEmail = normalizeEmail(email);
+    console.log(`[AUTH] Validation passed for ${normalizedEmail}`);
 
     // Verify email domain
-    if (!email.endsWith('@agilisium.com')) {
+    if (!normalizedEmail.endsWith('@agilisium.com')) {
       console.error(`[AUTH] Invalid domain for ${email}`);
       return NextResponse.json(
         {
@@ -43,7 +48,7 @@ export async function POST(req: Request) {
 
     // Check if email is already registered
     const existingUser = await db.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -58,11 +63,11 @@ export async function POST(req: Request) {
       );
     }
 
-    console.log(`[AUTH] Checking OTP verification for ${email}`);
+    console.log(`[AUTH] Checking OTP verification for ${normalizedEmail}`);
 
     // Verify OTP before creating account
     const otpRecord = await db.emailOTP.findFirst({
-      where: { email, verified: true },
+      where: { email: normalizedEmail, verified: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -116,7 +121,7 @@ export async function POST(req: Request) {
       console.log(`[AUTH] Creating user account for ${email}`);
       user = await db.user.create({
         data: {
-          email,
+          email: normalizedEmail,
           name,
           passwordHash,
           role: 'STUDENT',

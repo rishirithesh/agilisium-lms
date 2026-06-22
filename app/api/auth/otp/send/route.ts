@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { createOTP } from '@/lib/otp';
 import { sendTemplateEmail } from '@/lib/email-templates';
+import { normalizeEmail } from '@/lib/utils';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { email, name } = body;
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
+    const { name } = body;
 
     console.log(`[OTP-SEND] OTP request for email: ${email}`);
 

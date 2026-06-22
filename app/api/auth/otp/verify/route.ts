@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { verifyUserOTP } from '@/lib/otp';
+import { normalizeEmail } from '@/lib/utils';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { email, otp } = body;
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : '';
+    const { otp } = body;
 
     console.log(`[OTP-VERIFY] Verification attempt for email: ${email}`);
 

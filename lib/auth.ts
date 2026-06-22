@@ -4,6 +4,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { db } from '@/lib/db';
 import * as bcrypt from 'bcryptjs';
 import { Role } from '@prisma/client';
+import { normalizeEmail } from '@/lib/utils';
 
 // Define error codes for better error handling on frontend
 export const AUTH_ERROR_CODES = {
@@ -33,14 +34,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const email = credentials.email as string;
         const password = credentials.password as string;
+        const normalizedEmail = normalizeEmail(email);
 
         // Validate email format
-        if (!email.includes('@')) {
+        if (!normalizedEmail.includes('@')) {
           throw new Error(AUTH_ERROR_CODES.INVALID_EMAIL_FORMAT);
         }
 
         // Validate email domain
-        if (!email.endsWith('@agilisium.com')) {
+        if (!normalizedEmail.endsWith('@agilisium.com')) {
           throw new Error(AUTH_ERROR_CODES.INVALID_EMAIL_DOMAIN);
         }
 
@@ -48,7 +50,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         let user;
         try {
           user = await db.user.findUnique({
-            where: { email },
+            where: { email: normalizedEmail },
           });
         } catch (dbError) {
           console.error('Database error during user lookup:', dbError);
@@ -57,6 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // Check if user exists
         if (!user) {
+          console.error(`Credentials authorize: no user found for ${normalizedEmail}`);
           throw new Error(AUTH_ERROR_CODES.USER_NOT_FOUND);
         }
 

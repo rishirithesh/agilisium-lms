@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcryptjs';
 import { db } from './db';
+import { normalizeEmail } from './utils';
 
 /**
  * Generate a random 6-digit OTP
@@ -29,6 +30,8 @@ export async function verifyOTP(otp: string, hashedOTP: string): Promise<boolean
  * @returns The plain OTP to be sent via email
  */
 export async function createOTP(email: string, expiryMinutes: number = 10): Promise<string> {
+  const normalizedEmail = normalizeEmail(email);
+
   // Generate plain OTP
   const plainOTP = generateOTP();
   const hashedOTP = await hashOTP(plainOTP);
@@ -38,13 +41,13 @@ export async function createOTP(email: string, expiryMinutes: number = 10): Prom
 
   // Delete any existing OTPs for this email
   await db.emailOTP.deleteMany({
-    where: { email },
+    where: { email: normalizedEmail },
   });
 
   // Create new OTP record
   await db.emailOTP.create({
     data: {
-      email,
+      email: normalizedEmail,
       otp: hashedOTP,
       expiresAt,
       verified: false,
@@ -68,9 +71,11 @@ export async function verifyUserOTP(
   maxAttempts: number = 5,
 ): Promise<{ success: boolean; error?: string; code?: string }> {
   try {
+    const normalizedEmail = normalizeEmail(email);
+
     // Find OTP record
     const otpRecord = await db.emailOTP.findFirst({
-      where: { email },
+      where: { email: normalizedEmail },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -156,10 +161,11 @@ export async function verifyUserOTP(
  */
 export async function removeOTP(email: string): Promise<void> {
   try {
+    const normalizedEmail = normalizeEmail(email);
     const result = await db.emailOTP.deleteMany({
-      where: { email },
+      where: { email: normalizedEmail },
     });
-    console.log(`[OTP] Removed ${result.count} OTP record(s) for ${email}`);
+    console.log(`[OTP] Removed ${result.count} OTP record(s) for ${normalizedEmail}`);
   } catch (error) {
     console.error(`[OTP] Error removing OTP for ${email}:`, error);
     throw error;

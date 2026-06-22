@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { registerSchema, RegisterInput } from '@/schemas/auth';
 import { sendTemplateEmail } from '@/lib/email-templates';
 import * as bcrypt from 'bcryptjs';
+import { normalizeEmail } from '@/lib/utils';
 
 export async function registerEmployee(input: RegisterInput) {
   const result = registerSchema.safeParse(input);
@@ -12,10 +13,11 @@ export async function registerEmployee(input: RegisterInput) {
   }
 
   const { name, email, password } = result.data;
+  const normalizedEmail = normalizeEmail(email);
 
   try {
     const existingUser = await db.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -27,7 +29,7 @@ export async function registerEmployee(input: RegisterInput) {
     await db.user.create({
       data: {
         name,
-        email,
+        email: normalizedEmail,
         passwordHash,
         role: 'STUDENT',
       },
