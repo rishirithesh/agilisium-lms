@@ -1,0 +1,150 @@
+Objective
+- Migrate the current Agilisium LMS codebase to a production-ready deployment.
+- Ensure secure production configuration for database, storage, authentication, email, and Redis.
+- Document exact file-level requirements and any code changes needed before production.
+
+Pre-Deployment Checklist
+- Confirm production PostgreSQL database is available and accessible.
+- Generate Prisma client and run migrations against production DB.
+- Provision production object storage and verify bucket access.
+- Provision production SMTP credentials for email delivery.
+- Provision Redis for both cache/session state and BullMQ job processing.
+- Set `NEXTAUTH_URL` and `NEXTAUTH_SECRET` for NextAuth.
+- Review `jobs/handlers.ts` debug-mode logic before using certificate generation in production.
+
+Required Repositories and Files
+- `package.json`
+- `.env.example`
+- `prisma/schema.prisma`
+- `next.config.js`
+- `lib/storage.ts`
+- `lib/redis.ts`
+- `jobs/queue.ts`
+- `jobs/handlers.ts`
+- `lib/mail.ts`
+- `lib/auth.ts`
+- `lib/prisma.ts`
+- `scripts/run-jobs.ts`
+- `README.md`
+- `docker-compose.yml` (local MinIO development only)
+
+Environment Variables
+- `DATABASE_URL`: PostgreSQL production connection string.
+- `NEXTAUTH_URL`: production app URL, e.g. `https://your-app.vercel.app`.
+- `NEXTAUTH_SECRET`: strong secret, 32+ characters.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`: SMTP transport settings.
+- `STORAGE_TYPE`: `minio` or `r2`.
+- `STORAGE_ENDPOINT`: object storage endpoint.
+- `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, `STORAGE_REGION`.
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: used by `lib/redis.ts`.
+- `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_TLS`: used by `jobs/queue.ts` for BullMQ.
+- `DEBUG_CERT_JOB`: optional, when `true` disables external certificate upload/email.
+- `NODE_ENV=production`
+- `NEXT_PUBLIC_API_URL`: your production API base URL if required.
+
+Code Changes / Verification Required
+- `lib/storage.ts`
+  - The app uses AWS S3 SDK with `STORAGE_TYPE` and endpoint fallback from `MINIO_ENDPOINT` / `R2_ENDPOINT`.
+  - Production must set `STORAGE_TYPE=r2` for Cloudflare R2, or set `STORAGE_ENDPOINT` + keys for S3-compatible storage.
+  - For R2, `forcePathStyle` is set to `false`; for all other storage the adapter uses path-style requests.
+  - Verify bucket name in `STORAGE_BUCKET` matches the production bucket.
+
+- `lib/redis.ts`
+  - This file initializes Upstash Redis using REST credentials.
+  - Production must provide `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+  - This Redis client is used by caching and job retry logic in `jobs/handlers.ts`.
+
+- `jobs/queue.ts`
+  - This file defines `fileProcessingQueue` and `fileWorker` via BullMQ.
+  - It requires a standard Redis connection using `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, and optional `REDIS_TLS`.
+  - Important: `lib/redis.ts` and `jobs/queue.ts` use separate Redis configuration methods.
+  - If using Upstash for BullMQ, provide a standard Redis endpoint from Upstash or switch to another Redis provider that supports the Redis protocol.
+  - If using a managed Redis service, set `REDIS_TLS=true` and provide the TLS-enabled host/port.
+
+- `jobs/handlers.ts`
+  - Current production logic uses `process.env.MINIO_ENDPOINT` to decide `debugMode` for certificate generation.
+  - This is a likely bug for R2 or generic `STORAGE_ENDPOINT` production setups because `MINIO_ENDPOINT` may not exist.
+  - Required fix before production: update `debugMode` to depend on `STORAGE_ENDPOINT` or `STORAGE_TYPE`, not `MINIO_ENDPOINT`.
+  - Example fix: `const debugMode = process.env.DEBUG_CERT_JOB === 'true' || !process.env.STORAGE_ENDPOINT || !process.env.SMTP_HOST;`
+  - Verify certificate upload and email behavior after changing this logic.
+
+- `lib/mail.ts`
+  - Uses Nodemailer transport built from SMTP env vars.
+  - Production should use a reliable transactional SMTP provider or Gmail app password.
+  - Confirm `SMTP_FROM` is a valid sender address for the provider.
+
+- `lib/auth.ts`
+  - Uses NextAuth Credentials provider.
+  - `NEXTAUTH_SECRET` is required and must be set in production.
+  - `NEXTAUTH_URL` must point to the deployed production domain.
+
+- `lib/prisma.ts` / `lib/db.ts`
+  - Both call `getRequiredEnv('DATABASE_URL')`.
+  - Confirm the production `DATABASE_URL` is present in the deployment environment.
+
+- `scripts/run-jobs.ts`
+  - Provides a standalone background job runner calling `runAllJobs()`.
+  - Production platforms like Vercel do not support long-running worker processes.
+  - If background job execution is required, deploy the job runner on a separate host or scheduled runner.
+
+- `next.config.js`
+  - The current config allows images from Upstash, Neon, MinIO local, and Cloudflare domains.
+  - Confirm any additional production image hosts are added here if needed.
+
+Deployment Steps
+1. Provision production services:
+   - PostgreSQL database.
+   - Object storage (Cloudflare R2, AWS S3-compatible, or managed S3).
+   - Upstash Redis REST service for `lib/redis.ts`.
+   - Standard Redis provider for BullMQ if file queue jobs are required.
+   - SMTP provider for outbound email.
+
+2. Set production environment variables in the deployment platform.
+   - For Vercel, add values under Project Settings > Environment Variables.
+   - Ensure `NEXTAUTH_URL` is the public app URL and `NEXTAUTH_SECRET` is strong.
+   - Add `STORAGE_TYPE`, storage credentials, and `STORAGE_BUCKET`.
+   - Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+   - Add `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, and optionally `REDIS_TLS=true` if using BullMQ.
+
+3. Install dependencies:
+   - `npm install`
+
+4. Generate Prisma client:
+   - `npm run prisma:generate`
+
+5. Run database migrations:
+   - `npm run prisma:migrate`
+
+6. Seed initial data if required:
+   - `npm run db:seed`
+
+7. Build and deploy:
+   - `npm run build`
+   - For Vercel, the platform runs the build and deploy automatically.
+   - If hosting manually, start the app with `npm run start`.
+
+8. Background job handling:
+   - If you need scheduled or queue jobs, run `node scripts/run-jobs.ts` from a separate service or host.
+   - Alternatively, create a worker process that imports `jobs/queue.ts` and keeps it alive.
+
+Validation and Smoke Tests
+- Verify the application starts in production mode.
+- Confirm login works with the deployed `NEXTAUTH_URL` and `NEXTAUTH_SECRET`.
+- Test file upload/download to object storage.
+- Confirm email notifications can be sent via the configured SMTP service.
+- Validate Redis caching by testing functionality that relies on `lib/redis.ts`.
+- If using BullMQ, verify job processing starts and the queue connects successfully.
+- Generate a certificate and verify it uploads to storage and sends email if not in debug mode.
+
+Operational Notes
+- `MIGRATION.txt` is based on the current codebase and production environment requirements.
+- The project uses:
+  - Next.js 15 App Router
+  - Prisma 5.x with PostgreSQL
+  - AWS SDK v3 for S3-compatible storage
+  - Nodemailer for SMTP email
+  - Upstash Redis REST for application caching
+  - BullMQ for background queue processing
+- The current code has a discrepancy: `lib/redis.ts` uses Upstash REST, while `jobs/queue.ts` expects standard Redis connection variables.
+- If deploying on Vercel, do not expect native worker process support; run job workers externally.
+- If using Cloudflare R2, set `STORAGE_TYPE=r2` and provide the R2 endpoint and credentials.
