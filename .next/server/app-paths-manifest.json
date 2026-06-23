@@ -1,10 +1,12 @@
 {
-  "/register/page": "app/register/page.js",
-  "/api/auth/register/route": "app/api/auth/register/route.js",
-  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
-  "/api/auth/otp/verify/route": "app/api/auth/otp/verify/route.js",
   "/login/page": "app/login/page.js",
-  "/student/dashboard/page": "app/student/dashboard/page.js",
-  "/student/courses/page": "app/student/courses/page.js",
-  "/student/courses/[courseId]/page": "app/student/courses/[courseId]/page.js"
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
+  "/api/assessments/submissions/route": "app/api/assessments/submissions/route.js",
+  "/course-admin/dashboard/page": "app/course-admin/dashboard/page.js",
+  "/student/courses/[courseId]/sessions/[sessionId]/page": "app/student/courses/[courseId]/sessions/[sessionId]/page.js",
+  "/course-admin/courses/page": "app/course-admin/courses/page.js",
+  "/student/courses/[courseId]/page": "app/student/courses/[courseId]/page.js",
+  "/course-admin/certificates/page": "app/course-admin/certificates/page.js",
+  "/course-admin/courses/[courseId]/page": "app/course-admin/courses/[courseId]/page.js",
+  "/course-admin/assessments/review/page": "app/course-admin/assessments/review/page.js"
 }

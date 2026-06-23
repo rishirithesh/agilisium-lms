@@ -3,16 +3,58 @@
     "c8b93e022bcfe5aaf594d5e6c7a094e2d4d39686": {
       "workers": {
         "app/student/dashboard/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
-        "app/student/courses/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
-        "app/student/courses/[courseId]/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!"
+        "app/student/courses/[courseId]/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/course-admin/dashboard/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/course-admin/courses/[courseId]/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/course-admin/courses/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/course-admin/assessments/review/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!",
+        "app/course-admin/certificates/page": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Ccomponents%5C%5Clayout%5C%5Crole-sidebar.tsx%22%2C%5B%22%24%24ACTION_0%22%5D%5D%5D&__client_imported__=!"
       },
       "layer": {
         "app/student/dashboard/page": "rsc",
-        "app/student/courses/page": "rsc",
-        "app/student/courses/[courseId]/page": "rsc"
+        "app/student/courses/[courseId]/page": "rsc",
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "rsc",
+        "app/course-admin/dashboard/page": "rsc",
+        "app/course-admin/courses/[courseId]/page": "rsc",
+        "app/course-admin/courses/page": "rsc",
+        "app/course-admin/assessments/review/page": "rsc",
+        "app/course-admin/certificates/page": "rsc"
+      }
+    },
+    "0b286d55b4e89578fc1c11a6bf073803fadc7210": {
+      "workers": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Cactions%5C%5Cprogress.ts%22%2C%5B%22selfEnrollInCourseTrack%22%2C%22updateVideoPlaybackTelemetry%22%2C%22submitAssessmentAttemptAnswers%22%2C%22refreshSessionProgressForStudent%22%5D%5D%5D&__client_imported__=true!"
+      },
+      "layer": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "action-browser"
+      }
+    },
+    "3b482f63a100e5105ccd4f7a2a6d65972bfee660": {
+      "workers": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Cactions%5C%5Cprogress.ts%22%2C%5B%22selfEnrollInCourseTrack%22%2C%22updateVideoPlaybackTelemetry%22%2C%22submitAssessmentAttemptAnswers%22%2C%22refreshSessionProgressForStudent%22%5D%5D%5D&__client_imported__=true!"
+      },
+      "layer": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "action-browser"
+      }
+    },
+    "669f0c2e0d0edc95aeb50c04d5a836d35e5bafb7": {
+      "workers": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Cactions%5C%5Cprogress.ts%22%2C%5B%22selfEnrollInCourseTrack%22%2C%22updateVideoPlaybackTelemetry%22%2C%22submitAssessmentAttemptAnswers%22%2C%22refreshSessionProgressForStudent%22%5D%5D%5D&__client_imported__=true!"
+      },
+      "layer": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "action-browser"
+      }
+    },
+    "cebce347f9511e446cdd83d81ccc4e4bdd8dd0e9": {
+      "workers": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5C_Personal_%5C%5CInternship%201%5C%5Chiring-tool-v2%5C%5Cagilisium-lms%5C%5Cactions%5C%5Cprogress.ts%22%2C%5B%22selfEnrollInCourseTrack%22%2C%22updateVideoPlaybackTelemetry%22%2C%22submitAssessmentAttemptAnswers%22%2C%22refreshSessionProgressForStudent%22%5D%5D%5D&__client_imported__=true!"
+      },
+      "layer": {
+        "app/student/courses/[courseId]/sessions/[sessionId]/page": "action-browser"
       }
     }
   },
   "edge": {},
-  "encryptionKey": "b824hG+LNmrWoizzPiOM4nwhFnR3wiPvcpnBG4mWgBw="
+  "encryptionKey": "rJTRDk3V9oUG38FoZ4XgMkw/cT9t3iD/+14doWfmLKQ="
 }

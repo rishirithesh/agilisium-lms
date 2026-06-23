@@ -1,0 +1,1123 @@
+MIGRATE.md
+
+1. Overview
+
+1.1 Current architecture
+
+This repository implements the Agilisium Learning Management System (LMS) using:
+
+- Frontend / Backend: Next.js 15 App Router with React 19 and TypeScript.
+- ORM / Database: Prisma ORM with PostgreSQL.
+- Object storage: S3-compatible storage via AWS SDK v3. The app currently supports:
+  - MinIO (development/local default)
+  - Cloudflare R2 (production-ready alternative)
+- Caching / background jobs: Redis and BullMQ.
+- Email: Nodemailer via SMTP.
+- Authentication: NextAuth.js credentials provider with JWT session strategy.
+- PDF generation: PDFKit + QRCode for certificates.
+- Runtime: Node.js with `next build` / `next start`.
+
+1.2 Current infrastructure dependencies
+
+The application currently depends on:
+
+- PostgreSQL database (`DATABASE_URL`)
+- Redis for queue processing and notifications (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` or `REDIS_*`)
+- S3-compatible object storage (`STORAGE_*`, `MINIO_*`, or `R2_*`)
+- SMTP email service (`SMTP_*`)
+- Environment variables via `.env` / process environment
+- Node.js runtime and npm package dependencies from `package.json`
+
+1.3 Migration goals
+
+The migration goal is to move this application from a development/local setup to a managed Agilisium production environment with:
+
+- managed PostgreSQL database
+- managed object storage in AWS S3 or Cloudflare R2
+- managed email from an official `@agilisium.com` Outlook mailbox
+- production-grade environment configuration, monitoring, and rollback procedures
+- a full handover guide for future maintainance of the application
+
+1.5 Prerequisites
+
+Before migration begins, ensure the following are available:
+
+- Agilisium-managed AWS account or Cloudflare account
+- Agilisium-managed Microsoft 365 tenant and Outlook mailbox
+- Access to a secrets manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault, or environment secret store)
+- Access to the code repository and CI/CD platform
+- Node.js 18+ installed locally for build/test
+- `npm` or equivalent package manager
+- Access to the Postgres migration history in `prisma/migrations`
+
+---
+
+2. Storage Migration
+
+The LMS stores uploaded video, assignment, and certificate files in an S3-compatible object store.
+
+The production migration options are:
+
+- Option A: AWS S3
+- Option B: Cloudflare R2
+
+2.1 Current storage behavior
+
+Storage access is implemented in `lib/storage.ts` using the AWS SDK and the following variables:
+
+- `STORAGE_TYPE`
+- `STORAGE_ENDPOINT` / `MINIO_ENDPOINT` / `R2_ENDPOINT`
+- `STORAGE_ACCESS_KEY` / `MINIO_ACCESS_KEY` / `R2_ACCESS_KEY`
+- `STORAGE_SECRET_KEY` / `MINIO_SECRET_KEY` / `R2_SECRET_KEY`
+- `STORAGE_BUCKET` / `MINIO_BUCKET` / `R2_BUCKET`
+- `STORAGE_REGION` / `MINIO_REGION`
+- `STORAGE_PUBLIC_URL` / `MINIO_PUBLIC_URL` (local / compatibility)
+
+The application uploads files via `uploadFile()` and generates signed URLs via `getDownloadUrl()`.
+
+2.2 Option A: AWS S3
+
+2.2.1 Bucket creation
+
+1. Sign in to the Agilisium AWS account.
+2. Open the S3 console.
+3. Create a new bucket, for example: `agilisium-lms-assets`.
+4. Use a region close to the production application region (e.g. `us-east-1` or `eu-central-1`).
+5. Disable public access for the bucket.
+6. Enable S3 bucket versioning and encryption at rest (AES-256 or AWS KMS).
+
+2.2.2 IAM user creation
+
+1. Open IAM in the AWS console.
+2. Create a new user, e.g. `agilisium-lms-storage-user`.
+3. Select programmatic access.
+4. Attach an inline policy limited to the bucket created.
+
+Example policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::agilisium-lms-assets",
+        "arn:aws:s3:::agilisium-lms-assets/*"
+      ]
+    }
+  ]
+}
+```
+
+2.2.3 IAM permissions
+
+The IAM user requires:
+
+- `s3:PutObject`
+- `s3:GetObject`
+- `s3:DeleteObject`
+- `s3:ListBucket`
+
+If certificate generation uses signed URLs externally, ensure `s3:GetObject` is available for end-user access via presigned URLs.
+
+2.2.4 Access keys configuration
+
+1. Save the generated access key ID and secret access key.
+2. Store them in the production secrets manager, not in source control.
+
+2.2.5 Environment variables
+
+Set production environment variables:
+
+```env
+STORAGE_TYPE="minio"
+STORAGE_ENDPOINT="https://s3.us-east-1.amazonaws.com"
+STORAGE_ACCESS_KEY="<AWS_ACCESS_KEY_ID>"
+STORAGE_SECRET_KEY="<AWS_SECRET_ACCESS_KEY>"
+STORAGE_BUCKET="agilisium-lms-assets"
+STORAGE_REGION="us-east-1"
+```
+
+> Note: `STORAGE_TYPE` is currently used only to set `forcePathStyle` when it is not `r2`. Use `minio` for AWS S3.
+
+2.2.6 Upload/download validation
+
+Run the following script or use a minimal validation endpoint if available.
+
+```bash
+node -e "const { uploadFile, getDownloadUrl } = require('./lib/storage'); const fs = require('fs'); (async ()=>{ const file=fs.readFileSync('./README.md'); const key='validate/storage-test.txt'; await uploadFile(key,file,'text/plain'); console.log(await getDownloadUrl(key,60)); })();"
+```
+
+Validation steps:
+
+- Confirm the file uploads successfully.
+- Confirm that `getDownloadUrl()` returns a valid URL.
+- Access the signed URL in a browser and verify the contents.
+
+2.2.7 Backup strategy
+
+For AWS S3 production:
+
+- Enable S3 bucket versioning.
+- Configure lifecycle rules for archive transitions and cleanup.
+- Use AWS Backup or daily replication to a secondary bucket or account.
+- Keep a minimum of 30-day restore retention for critical documents.
+
+2.2.8 Rollback plan
+
+If the AWS storage migration fails:
+
+- Revert to the previous storage endpoint and keys.
+- Restore the previous environment configuration from the secret store.
+- If data loss occurred, restore from the latest S3 backup or versioned object snapshot.
+- Revalidate `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, `STORAGE_REGION`.
+
+
+2.3 Option B: Cloudflare R2
+
+2.3.1 Bucket setup
+
+1. Log in to the Cloudflare Dashboard.
+2. Select the Agilisium account and the relevant zone.
+3. Open the R2 section and create a new bucket: `agilisium-lms-assets`.
+4. Enable encryption at rest.
+5. Record the bucket name, account ID, and endpoint.
+
+2.3.2 API token creation
+
+1. Open Cloudflare dashboard > My Profile > API Tokens.
+2. Create a custom token with permissions:
+   - `Account` > `R2 Storage` > `Read` and `Write`
+3. Save the Access Key ID and Secret Access Key.
+
+2.3.3 S3-compatible endpoint configuration
+
+Use the Cloudflare R2 S3-compatible endpoint. Example:
+
+```env
+STORAGE_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+STORAGE_TYPE="r2"
+```
+
+2.3.4 Environment variables
+
+For Cloudflare R2 production:
+
+```env
+STORAGE_TYPE="r2"
+STORAGE_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+STORAGE_ACCESS_KEY="<R2_ACCESS_KEY_ID>"
+STORAGE_SECRET_KEY="<R2_SECRET_ACCESS_KEY>"
+STORAGE_BUCKET="agilisium-lms-assets"
+STORAGE_REGION="auto"
+```
+
+> Note: The code reads `STORAGE_ENDPOINT` and falls back to `R2_ENDPOINT` or `MINIO_ENDPOINT`. Keep only the canonical `STORAGE_*` variables for production.
+
+2.3.5 Validation steps
+
+- Upload a test object with the production credentials.
+- Generate a signed URL and verify access.
+- Access the URL from a browser or curl.
+- Confirm the application can upload video and certificate assets without errors.
+
+2.3.6 Backup strategy
+
+- Enable object lock or versioning if supported by Cloudflare R2.
+- Maintain daily copies of critical objects to a secondary bucket or external object store.
+- Export metadata for bucket contents to a CSV daily.
+
+2.3.7 Rollback plan
+
+If Cloudflare R2 migration fails:
+
+- Revert the production environment variables to the previous object store.
+- Use the latest R2 snapshot or exported object list to restore missing files.
+- Re-run storage validation scripts.
+- If needed, point the app back to local MinIO or a temporary fallback bucket while troubleshooting.
+
+
+2.4 Storage migration diagram
+
+```mermaid
+flowchart LR
+  A[Next.js App] -->|S3 API| B[(AWS S3 / Cloudflare R2)]
+  B --> C[Video Files]
+  B --> D[Assignment Uploads]
+  B --> E[Certificates]
+  A -->|Signed URLs| F[Browser / Student]
+  G[Production Secrets Store] -.-> A
+```
+
+2.5 Migration checklist
+
+- [ ] Choose storage provider: AWS S3 or Cloudflare R2.
+- [ ] Create production bucket.
+- [ ] Provision storage credentials.
+- [ ] Record bucket name and endpoint.
+- [ ] Configure `STORAGE_*` production env variables.
+- [ ] Validate upload and signed URL download.
+- [ ] Enable backups and versioning.
+- [ ] Confirm rollback path.
+
+---
+
+3. Database Migration
+
+The current database is PostgreSQL via Prisma. The production migration target is an Agilisium-managed PostgreSQL service.
+
+3.1 PostgreSQL version requirements
+
+Use PostgreSQL **15** or newer. Prisma 5 is compatible with PostgreSQL 14+; production should use Postgres 15+ when possible.
+
+3.2 Schema migration process
+
+The Prisma schema is stored in `prisma/schema.prisma`.
+
+Production migration uses:
+
+```bash
+npm run prisma:generate
+npm run prisma:migrate
+```
+
+Or directly:
+
+```bash
+npx prisma generate
+npx prisma migrate deploy
+```
+
+3.3 Data export procedure
+
+Export existing data from source Postgres.
+
+Example using `pg_dump`:
+
+```bash
+pg_dump --format=custom --no-owner --no-privileges --file=backup-agilisium-lms.dump "$DATABASE_URL"
+```
+
+If using a managed service, use the provider dashboard export feature.
+
+3.4 Data import procedure
+
+Import into the target Postgres instance:
+
+```bash
+pg_restore --no-owner --no-privileges --dbname="$PROD_DATABASE_URL" backup-agilisium-lms.dump
+```
+
+If the target is empty and uses Prisma migrations, then apply migrations first:
+
+```bash
+npx prisma migrate deploy --schema=prisma/schema.prisma
+```
+
+Then restore content if necessary.
+
+3.5 Backup procedures
+
+Production backups should include:
+
+- nightly logical backups (pg_dump or provider snapshots)
+- point-in-time recovery (PITR) if supported
+- transaction logs retained for at least 7 days
+- backup of `prisma/migrations` history in repo
+
+3.6 Restore procedures
+
+For a restore from backup:
+
+1. Stop application traffic.
+2. Restore the Postgres backup into a staging database.
+3. Run `npx prisma migrate status`.
+4. Verify restored data.
+5. Swap the production connection or failover to the restored instance.
+
+Example restore:
+
+```bash
+pg_restore --clean --no-owner --no-privileges --dbname="$PROD_DATABASE_URL" backup-agilisium-lms.dump
+```
+
+3.7 Connection pooling recommendations
+
+Use a connection pooler, especially for serverless or shared-hosted Postgres:
+
+- `pgbouncer` or built-in provider pool
+- configure max connections below database limit
+- use Prisma environment values or provider-specific pooling
+- if using Neon, use `pgbouncer` / Neon proxy
+
+Recommended production values:
+
+- `max_connections`: 100 (database)
+- Prisma connection limit: 10-20
+- Use a dedicated pooler for the app
+
+3.8 SSL/TLS requirements
+
+- Use `sslmode=require` or `sslmode=verify-full` in `DATABASE_URL`
+- Use TLS in all database connections
+- Do not disable SSL in production
+
+Example connection string:
+
+```env
+DATABASE_URL="postgresql://<username>:<password>@<host>:5432/<database>?sslmode=require"
+```
+
+3.9 Secrets management recommendations
+
+Store `DATABASE_URL` in a secure secrets manager.
+
+Do not commit database credentials, JWT secrets, SMTP secrets, or storage keys to source control.
+
+Recommended production secret storage:
+
+- Azure Key Vault
+- AWS Secrets Manager
+- Cloudflare Workers Secrets
+- GitHub Actions / Azure DevOps pipeline secrets
+
+3.10 Validation queries
+
+After migration, run:
+
+```sql
+SELECT count(*) FROM "User";
+SELECT count(*) FROM "Course";
+SELECT count(*) FROM "Video";
+SELECT count(*) FROM "AttendanceRecord";
+SELECT count(*) FROM "Certificate";
+```
+
+Also verify latest migration has been applied:
+
+```bash
+npx prisma migrate status
+```
+
+3.11 Rollback procedures
+
+If migration fails:
+
+- Restore the previous database from the last good backup.
+- Revert the `DATABASE_URL` in the production secrets store.
+- If schema changes introduced issues, restore the database snapshot and keep the old schema.
+- Validate the pre-migration database state on a staging instance before retrying.
+
+3.12 Database migration checklist
+
+- [ ] Confirm production PostgreSQL version 15+.
+- [ ] Provision database instance.
+- [ ] Backup current database.
+- [ ] Export data.
+- [ ] Deploy Prisma migrations to production.
+- [ ] Import data into production.
+- [ ] Validate row counts and business-critical tables.
+- [ ] Confirm SSL/TLS in connection string.
+- [ ] Confirm database secrets stored securely.
+
+---
+
+4. Email Migration
+
+The application sends email through Nodemailer and currently expects SMTP credentials.
+
+4.1 Current email behavior
+
+`lib/mail.ts` configures Nodemailer with:
+
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `SMTP_FROM`
+
+Emails are used for:
+
+- registration OTP verification
+- assignment and assessment notifications
+- certificate issuance
+- generic transactional notifications
+
+4.2 Production email target
+
+Move from a personal account to an official Agilisium Microsoft 365 Outlook mailbox.
+
+Recommended mailbox addresses:
+
+- `noreply@agilisium.com`
+- `admin@agilisium.com`
+- `support@agilisium.com`
+
+4.3 Microsoft 365 setup
+
+1. Provision a Microsoft 365 tenant for Agilisium.
+2. Create the Outlook mailbox `noreply@agilisium.com`.
+3. Configure mailbox settings and security.
+4. Enable SMTP AUTH for the mailbox if required.
+5. If possible, use OAuth2 for SMTP authentication.
+
+4.4 OAuth2 recommendations
+
+Microsoft 365 supports SMTP OAuth2. This is more secure than basic auth.
+
+If you cannot use OAuth2 immediately, use a dedicated app password with SMTP AUTH.
+
+4.5 SMTP AUTH configuration
+
+Set production email env variables:
+
+```env
+SMTP_HOST="smtp.office365.com"
+SMTP_PORT="587"
+SMTP_USER="noreply@agilisium.com"
+SMTP_PASS="<smtp-app-password-or-oauth-secret>"
+SMTP_FROM="noreply@agilisium.com"
+```
+
+If using OAuth2, you will need additional fields not currently supported by the application code. In that case, the migration path is:
+
+- keep the current Nodemailer SMTP configuration
+- migrate to OAuth2 later by extending `lib/mail.ts`
+
+4.6 Required environment variables
+
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `SMTP_FROM`
+
+4.7 Testing procedure
+
+1. Update production email settings in a staging environment.
+2. Run the app and trigger a test email:
+   - registration flow
+   - assignment notification
+   - certificate issuance
+3. Confirm delivery to an external mailbox.
+4. Confirm the `from` address is `noreply@agilisium.com`.
+
+4.8 SPF / DKIM / DMARC considerations
+
+Configure DNS records for `agilisium.com`:
+
+- SPF: allow Microsoft 365 and any outbound SMTP provider.
+- DKIM: enable signing for the Outlook domain.
+- DMARC: create a policy for reporting and enforcement.
+
+Example SPF record:
+
+```text
+v=spf1 include:spf.protection.outlook.com -all
+```
+
+Example DMARC record:
+
+```text
+v=DMARC1; p=none; rua=mailto:dmarc-reports@agilisium.com; ruf=mailto:dmarc-failures@agilisium.com; pct=100; fo=1
+```
+
+4.9 Security best practices
+
+- Use a dedicated transactional mailbox.
+- Do not reuse personal credentials.
+- Store SMTP credentials securely.
+- Monitor SMTP authentication failures.
+- Enable MFA for the Microsoft 365 account and application-specific app passwords.
+
+4.10 Troubleshooting
+
+- If email fails, verify `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASS`.
+- Confirm the mailbox has SMTP AUTH enabled.
+- Check Microsoft 365 security logs for blocked sign-ins.
+- Confirm `SMTP_FROM` matches an authorized sender for the domain.
+- If delivery is rejected, verify SPF/DKIM/DMARC records.
+
+---
+
+5. Environment Configuration
+
+This application depends on a set of environment variables to configure storage, database, email, auth, and feature flags.
+
+5.1 Required environment variables
+
+| Variable | Purpose | Required / Optional | Example value |
+|---|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string | Required | `postgresql://user:pass@host:5432/db?sslmode=require` |
+| `NEXTAUTH_URL` | Public app base URL | Required | `https://lms.agilisium.com` |
+| `NEXTAUTH_SECRET` | JWT and session secret | Required | `random-32-byte-base64-string` |
+| `STORAGE_TYPE` | Storage mode for `lib/storage.ts` | Required | `r2` or `minio` |
+| `STORAGE_ENDPOINT` | Object storage endpoint | Required | `https://<account>.r2.cloudflarestorage.com` |
+| `STORAGE_ACCESS_KEY` | Storage access key | Required | `<access-key>` |
+| `STORAGE_SECRET_KEY` | Storage secret key | Required | `<secret-key>` |
+| `STORAGE_BUCKET` | Storage bucket name | Required | `agilisium-lms-assets` |
+| `STORAGE_REGION` | Storage region | Required | `auto` or `us-east-1` |
+| `SMTP_HOST` | SMTP server hostname | Required | `smtp.office365.com` |
+| `SMTP_PORT` | SMTP server port | Required | `587` |
+| `SMTP_USER` | SMTP username | Required | `noreply@agilisium.com` |
+| `SMTP_PASS` | SMTP password / app password | Required | `<strong-secret>` |
+| `SMTP_FROM` | Sender address | Required | `noreply@agilisium.com` |
+| `UPSTASH_REDIS_REST_URL` | Upstash Redis REST endpoint | Required for current Redis model | `https://...upstash.io` |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis token | Required for current Redis model | `...` |
+| `REDIS_HOST` | Redis hostname for BullMQ | Optional | `redis.example.com` |
+| `REDIS_PORT` | Redis port | Optional | `6379` |
+| `REDIS_USERNAME` | Redis ACL username | Optional | `default` |
+| `REDIS_PASSWORD` | Redis password | Optional | `<redis-secret>` |
+| `REDIS_TLS` | Enable TLS for BullMQ Redis | Optional | `true` |
+| `NEXT_PUBLIC_API_URL` | Public API base URL | Optional | `https://lms.agilisium.com/api` |
+| `NODE_ENV` | App environment | Optional | `production` |
+| `VIDEO_EXPIRY_DAYS` | Video access expiry | Optional | `7` |
+| `ASSIGNMENT_EXPIRY_HOURS` | Assignment deadline | Optional | `24` |
+| `ASSESSMENT_EXPIRY_HOURS` | Assessment deadline | Optional | `24` |
+| `MIN_ATTENDANCE_PERCENT` | Attendance threshold | Optional | `80` |
+| `MIN_VIDEO_COMPLETION_PERCENT` | Video completion threshold | Optional | `90` |
+| `COMPANY_NAME` | Display name in app | Optional | `Agilisium` |
+| `COMPANY_LOGO_URL` | Logo used in templates | Optional | `https://.../logo.svg` |
+| `DEBUG_CERT_JOB` | Local debug certificate path | Optional | `false` |
+| `MINIO_ENDPOINT` | Legacy storage endpoint fallback | Optional | `https://...` |
+| `MINIO_ACCESS_KEY` | Legacy storage access key | Optional | `<key>` |
+| `MINIO_SECRET_KEY` | Legacy storage secret key | Optional | `<secret>` |
+| `MINIO_BUCKET` | Legacy bucket fallback | Optional | `agilisium-lms-assets` |
+| `MINIO_REGION` | Legacy region fallback | Optional | `us-east-1` |
+
+> Important: For Cloudflare R2, if you use `STORAGE_TYPE=r2`, keep `STORAGE_ENDPOINT` and `STORAGE_*` variables set and consider also setting `MINIO_ENDPOINT` for compatibility with existing debug branches.
+
+5.2 Secret management
+
+Production should use a secret manager rather than `.env` files.
+
+Recommended patterns:
+
+- `DATABASE_URL` stored in a secure vault
+- `NEXTAUTH_SECRET` generated and stored securely
+- `SMTP_PASS` stored as a secret
+- storage keys stored in secrets manager
+- Redis credentials stored in secrets manager
+
+5.3 Development vs production differences
+
+| Area | Development | Production |
+|---|---|---|
+| `NODE_ENV` | `development` | `production` |
+| Storage provider | Local MinIO / R2 dev | AWS S3 or Cloudflare R2 |
+| Database | local Postgres / Neon dev | managed Agilisium Postgres |
+| Email | personal SMTP or test account | Outlook / Microsoft 365 SMTP |
+| Redis | Upstash dev / local Redis | managed Redis or Upstash production |
+| Secrets | `.env.local` | secure vault / environment secrets |
+| Logging | console / debug | centralized logs / monitoring |
+
+5.4 Example `.env.production`
+
+```env
+NODE_ENV="production"
+DATABASE_URL="postgresql://lms_user:Px!v3t_R3ad@prod-db.agilisium.com:5432/agilisium_lms?sslmode=require"
+NEXTAUTH_URL="https://lms.agilisium.com"
+NEXTAUTH_SECRET="<strong-base64-secret>"
+STORAGE_TYPE="r2"
+STORAGE_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+STORAGE_ACCESS_KEY="<r2-access-key>"
+STORAGE_SECRET_KEY="<r2-secret-key>"
+STORAGE_BUCKET="agilisium-lms-assets"
+STORAGE_REGION="auto"
+SMTP_HOST="smtp.office365.com"
+SMTP_PORT="587"
+SMTP_USER="noreply@agilisium.com"
+SMTP_PASS="<smtp-app-password>"
+SMTP_FROM="noreply@agilisium.com"
+UPSTASH_REDIS_REST_URL="https://<upstash-id>.upstash.io"
+UPSTASH_REDIS_REST_TOKEN="<upstash-token>"
+NEXT_PUBLIC_API_URL="https://lms.agilisium.com/api"
+```
+
+5.5 Example `.env.staging`
+
+```env
+NODE_ENV="production"
+DATABASE_URL="postgresql://staging_user:password@staging-db.agilisium.com:5432/agilisium_lms_staging?sslmode=require"
+NEXTAUTH_URL="https://staging.lms.agilisium.com"
+NEXTAUTH_SECRET="<staging-secret>"
+STORAGE_TYPE="minio"
+STORAGE_ENDPOINT="https://staging-s3.agilisium.com"
+STORAGE_ACCESS_KEY="<staging-access-key>"
+STORAGE_SECRET_KEY="<staging-secret-key>"
+STORAGE_BUCKET="agilisium-lms-assets-staging"
+STORAGE_REGION="us-east-1"
+SMTP_HOST="smtp.office365.com"
+SMTP_PORT="587"
+SMTP_USER="noreply-staging@agilisium.com"
+SMTP_PASS="<staging-smtp-pass>"
+SMTP_FROM="noreply-staging@agilisium.com"
+UPSTASH_REDIS_REST_URL="https://<upstash-staging-id>.upstash.io"
+UPSTASH_REDIS_REST_TOKEN="<upstash-staging-token>"
+NEXT_PUBLIC_API_URL="https://staging.lms.agilisium.com/api"
+```
+
+5.6 Example `.env.local`
+
+```env
+NODE_ENV="development"
+DATABASE_URL="postgresql://local_user:localpass@127.0.0.1:5432/agilisium_lms_local"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="dev-secret-32-bytes-or-longer"
+STORAGE_TYPE="minio"
+STORAGE_ENDPOINT="http://localhost:9000"
+STORAGE_ACCESS_KEY="minioadmin"
+STORAGE_SECRET_KEY="minioadmin"
+STORAGE_BUCKET="agilisium-lms"
+STORAGE_REGION="us-east-1"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="587"
+SMTP_USER="your-email@gmail.com"
+SMTP_PASS="your-app-password"
+SMTP_FROM="noreply@your-domain.com"
+UPSTASH_REDIS_REST_URL="https://poetic-mole-103823.upstash.io"
+UPSTASH_REDIS_REST_TOKEN="<dev-token>"
+NEXT_PUBLIC_API_URL="http://localhost:3000/api"
+```
+
+5.7 Environment variables checklist
+
+- [ ] `DATABASE_URL` configured and secure
+- [ ] `NEXTAUTH_URL` matches production domain
+- [ ] `NEXTAUTH_SECRET` strong and secret
+- [ ] `STORAGE_*` production credentials valid
+- [ ] `SMTP_*` production SMTP credentials valid
+- [ ] Redis credentials valid
+- [ ] `NODE_ENV=production` in production deployments
+- [ ] No secrets committed to Git
+
+---
+
+6. Deployment Readiness
+
+6.1 Infrastructure requirements
+
+The application is a Next.js server-rendered app with background queue workers.
+
+Recommended minimum production sizing
+
+- CPU: 2 vCPU
+- RAM: 4 GB
+- Storage: 20 GB SSD
+- Network: 100 Mbps public connectivity
+
+Recommended scale for moderate load
+
+- CPU: 4 vCPU
+- RAM: 8 GB
+- Storage: 50 GB SSD
+- Network: 250 Mbps
+
+Storage requirements
+
+- Application code + dependencies: 2-5 GB
+- Runtime logs / temp assets: 10 GB reserve
+- Certificate/video upload storage entirely in managed object storage, not local disk.
+
+Network requirements
+
+- Outbound HTTPS to database, object storage, SMTP, Redis
+- Inbound HTTPS for user traffic
+- TLS certificates for the public domain
+
+6.2 Application deployment
+
+Build process
+
+Use:
+
+```bash
+npm install
+npm run build
+```
+
+If using Prisma migrations first:
+
+```bash
+npx prisma migrate deploy
+```
+
+#### Dependency installation
+
+In production pipelines, run:
+
+```bash
+npm ci
+```
+
+Production startup commands
+
+Run the compiled app with:
+
+```bash
+npm run start
+```
+
+If deploying to a container:
+
+```bash
+npm ci
+npm run build
+npm run start
+```
+
+Health checks
+
+Configure health checks against:
+
+- `https://<domain>/` for the public application
+- `https://<domain>/favicon.ico` or a dedicated endpoint if added
+- background job and Redis connectivity via log messages
+
+Monitoring
+
+Enable monitoring on:
+
+- application availability
+- response latency
+- HTTP 5xx rates
+- queue worker success/failure
+- database connection usage
+- storage upload/download failures
+- email delivery errors
+
+Logging
+
+Use centralized logs and retention policies.
+
+- capture runtime logs from Next.js
+- capture queue/worker logs
+- capture SMTP send errors
+- store logs in a managed log service with 30-day retention minimum
+
+6.3 CI/CD examples
+
+GitHub Actions example
+
+```yaml
+name: CI/CD
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test || true
+      - run: npm run build
+
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [build, security-scan]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy to production
+        run: |
+          echo "Deploy commands here"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          STORAGE_TYPE: ${{ secrets.STORAGE_TYPE }}
+          STORAGE_ENDPOINT: ${{ secrets.STORAGE_ENDPOINT }}
+          STORAGE_ACCESS_KEY: ${{ secrets.STORAGE_ACCESS_KEY }}
+          STORAGE_SECRET_KEY: ${{ secrets.STORAGE_SECRET_KEY }}
+          STORAGE_BUCKET: ${{ secrets.STORAGE_BUCKET }}
+          STORAGE_REGION: ${{ secrets.STORAGE_REGION }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+```
+
+Azure DevOps Pipelines example
+
+```yaml
+trigger:
+  branches:
+    include:
+      - main
+      - staging
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+  - script: npm ci
+    displayName: 'Install dependencies'
+  - script: npm run lint
+    displayName: 'Lint'
+  - script: npm run build
+    displayName: 'Build'
+  - script: npm audit --audit-level=moderate
+    displayName: 'Security scan'
+  - task: DownloadSecureFile@1
+    inputs:
+      secureFile: 'prod-secrets'
+  - script: |
+      npm run build
+      echo "Deploy commands here"
+    displayName: 'Deploy'
+    env:
+      DATABASE_URL: $(DATABASE_URL)
+      NEXTAUTH_SECRET: $(NEXTAUTH_SECRET)
+      SMTP_HOST: $(SMTP_HOST)
+      SMTP_PORT: $(SMTP_PORT)
+      SMTP_USER: $(SMTP_USER)
+      SMTP_PASS: $(SMTP_PASS)
+      STORAGE_TYPE: $(STORAGE_TYPE)
+      STORAGE_ENDPOINT: $(STORAGE_ENDPOINT)
+      STORAGE_ACCESS_KEY: $(STORAGE_ACCESS_KEY)
+      STORAGE_SECRET_KEY: $(STORAGE_SECRET_KEY)
+      STORAGE_BUCKET: $(STORAGE_BUCKET)
+      STORAGE_REGION: $(STORAGE_REGION)
+      UPSTASH_REDIS_REST_URL: $(UPSTASH_REDIS_REST_URL)
+      UPSTASH_REDIS_REST_TOKEN: $(UPSTASH_REDIS_REST_TOKEN)
+```
+
+6.4 CI/CD stage descriptions
+
+- **Build stage**: install dependencies, compile TypeScript, build Next.js.
+- **Test stage**: run linting, any available unit/integration tests.
+- **Security scan stage**: `npm audit`, dependency scanning, static analysis.
+- **Deploy stage**: push built app to production host, update secrets, restart service.
+
+---
+
+7. Production Checklist
+
+7.1 Security
+
+- [ ] HTTPS enabled and enforced
+- [ ] Secrets removed from source code
+- [ ] TLS certificate installed for `lms.agilisium.com`
+- [ ] `DATABASE_URL` uses SSL/TLS
+- [ ] Storage permissions restricted to the application identity
+- [ ] SMTP credentials stored securely
+- [ ] `NEXTAUTH_SECRET` is strong and rotated as needed
+- [ ] Audit logs enabled on cloud resources
+
+7.2 Reliability
+
+- [ ] Database backups configured
+- [ ] Object storage backups configured
+- [ ] Redis / queue monitoring enabled
+- [ ] Alerts configured for failures
+- [ ] Log retention policy established
+- [ ] Health checks configured
+
+7.3 Compliance
+
+- [ ] Access control reviewed for production resources
+- [ ] Audit log review process documented
+- [ ] Secrets access audited
+- [ ] Email sending domain authorized by DNS records
+- [ ] Production data handling follows company policy
+
+---
+
+8. Rollback Strategy
+
+8.1 Database migration failure
+
+1. Stop write traffic.
+2. Restore from the latest good backup.
+3. Revert `DATABASE_URL` to the previous database.
+4. Re-run verification queries.
+5. Deploy previous app version if needed.
+
+**Estimated recovery time**: 30–90 minutes depending on backup and restore speed.
+
+8.2 Storage migration failure
+
+1. Revert `STORAGE_*` environment variables.
+2. Restore object storage from bucket backups or versioning.
+3. Confirm signed URL generation.
+4. Re-run file upload/download validation.
+
+**Estimated recovery time**: 15–45 minutes plus object restore time.
+
+8.3 Email service failure
+
+1. Verify `SMTP_HOST` and `SMTP_*` credentials.
+2. Confirm Microsoft 365 mailbox and SMTP AUTH.
+3. Revert to a backup SMTP provider if available.
+4. Restart the application.
+
+**Estimated recovery time**: 15–60 minutes.
+
+8.4 Deployment failure
+
+1. Revert to the last successful deployment artifact.
+2. Validate environment variables and secrets.
+3. Rebuild if necessary.
+4. Restart with the previous stable build.
+
+**Estimated recovery time**: 15–30 minutes.
+
+8.5 Validation steps for rollback
+
+- Confirm the app responds on production URL.
+- Confirm login works with `admin@agilisium.com`.
+- Confirm database queries return expected results.
+- Confirm storage upload/download works.
+- Confirm email notification can be sent.
+
+---
+
+9. Disaster Recovery
+
+9.1 Backup schedules
+
+- Database: nightly snapshot + PITR if supported.
+- Object storage: daily backup or versioning.
+- Redis: daily snapshot if supported and retention of retry state.
+- Secrets: versioned in secrets manager.
+
+9.2 Restore procedures
+
+- Database restore: use latest nightly backup or PITR.
+- Storage restore: restore bucket from backup or object versions.
+- Redis restore: restore from snapshot or replica.
+- App restore: deploy last known good build and validate.
+
+9.3 Failover recommendations
+
+- Use managed Postgres failover or read replica promotion.
+- Use object storage with cross-region replication if possible.
+- Use a secondary SMTP provider as a fallback.
+- Use managed Redis clustering or failover.
+
+9.4 Recovery testing process
+
+- Quarterly restore drills for database and storage.
+- Validate restore to staging before mixing with production.
+- Document test outcome and fix issues.
+- Confirm application health after restore.
+
+---
+
+10. Handover Notes
+
+10.1 System ownership checklist
+
+- [ ] Application repository owner identified
+- [ ] Production database owner identified
+- [ ] Storage owner identified
+- [ ] Email owner identified
+- [ ] Secrets management owner identified
+- [ ] CI/CD pipeline owner identified
+
+10.2 Required credentials checklist
+
+- [ ] Repository access
+- [ ] AWS / Cloudflare access
+- [ ] Microsoft 365 admin access
+- [ ] Production Postgres access
+- [ ] Object storage credentials
+- [ ] SMTP credentials
+- [ ] Redis credentials
+- [ ] Secrets manager access
+
+10.3 Required cloud resources checklist
+
+- [ ] Production PostgreSQL instance
+- [ ] Production S3 or R2 bucket
+- [ ] Production Redis instance or Upstash account
+- [ ] Production domain and TLS certificate
+- [ ] Production Microsoft 365 mailbox
+- [ ] CI/CD runner or deployment target
+
+10.4 Knowledge transfer checklist
+
+- [ ] Review `prisma/schema.prisma` and `migrations`
+- [ ] Review `lib/storage.ts` and `jobs/handlers.ts`
+- [ ] Review `lib/mail.ts`
+- [ ] Review `lib/auth.ts` and NextAuth config
+- [ ] Review `jobs/queue.ts` and queue dependencies
+- [ ] Review `.env.example` for all environment variables
+- [ ] Review deployment scripts and pipeline definitions
+
+10.5 Go-live checklist
+
+- [ ] Production environment variables configured and verified
+- [ ] Database migration applied successfully
+- [ ] Storage upload/download validated
+- [ ] Email sending validated from Outlook mailbox
+- [ ] Monitoring and alerts enabled
+- [ ] HTTPS live and DNS configured
+- [ ] Backup schedules active
+- [ ] Rollback plan documented and tested
+
+---
+
+11.2 Important inferred production dependencies
+
+- `next` 15.0.0-rc.0
+- `react` 19.0.0-rc.0
+- `@prisma/client` / `prisma` 5.16.0
+- `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`
+- `@upstash/redis`
+- `bullmq`
+- `nodemailer`
+- `bcryptjs`
+- `pdfkit`, `qrcode`
+- `zod`, `react-hook-form`
+
+--
+
+12. Recommended immediate actions for production migration
+
+1. Create or allocate managed production Postgres.
+2. Provision production object storage.
+3. Set up Outlook SMTP credentials and DNS records.
+4. Configure production secrets in a secure vault.
+5. Run `npm ci`, `npx prisma migrate deploy`, and build the app.
+6. Validate uploads, downloads, logins, and email delivery.
+7. Enable monitoring, alerts, and backups.
+8. Document any deviations from this guide in the production runbook.
+
+---
