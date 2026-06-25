@@ -32,6 +32,9 @@ export default async function StudentCourseDetailPage({ params }: CourseDetailPa
               video: true,
               assignments: true,
               assessments: true,
+              studentSessionProgress: {
+                where: { studentId: session.user.id },
+              },
             },
             orderBy: { date: 'asc' },
           },
@@ -88,15 +91,27 @@ export default async function StudentCourseDetailPage({ params }: CourseDetailPa
   const sessionCount = allSessions.length;
 
   const timelineSessions = allSessions
-    .map((session) => ({
-      id: session.id,
-      title: session.title,
-      description: session.description,
-      date: session.date,
-      video: session.video ? { id: session.video.id } : null,
-      assignments: session.assignments || [],
-      assessments: session.assessments || [],
-    }))
+    .map((session) => {
+      const progress = session.studentSessionProgress?.[0];
+      const unlocked = !!progress?.unlockedAt;
+      const expiresAt = progress?.expiresAt ?? null;
+      const expired = expiresAt ? new Date() > expiresAt : false;
+      const accessible = unlocked && !expired;
+
+      return {
+        id: session.id,
+        title: session.title,
+        description: session.description,
+        date: session.date,
+        video: session.video ? { id: session.video.id } : null,
+        assignments: session.assignments || [],
+        assessments: session.assessments || [],
+        accessible,
+        unlocked,
+        expired,
+        expiresAt,
+      };
+    })
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   return (
@@ -146,7 +161,7 @@ export default async function StudentCourseDetailPage({ params }: CourseDetailPa
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
               <ClipboardList className="h-4 w-4" /> Course requirements
             </div>
-            <p className="mt-2 text-sm text-slate-600">Complete all sessions and evaluations to earn certification for this learning program.</p>
+            <p className="mt-2 text-sm text-slate-600">Complete all sessions and evaluations to earn an achievement badge for this learning program.</p>
           </div>
         </section>
 
@@ -169,10 +184,6 @@ export default async function StudentCourseDetailPage({ params }: CourseDetailPa
                 <div>
                   <div className="font-semibold">Course duration</div>
                   <div>{course.startDate.toDateString()} — {course.endDate.toDateString()}</div>
-                </div>
-                <div>
-                  <div className="font-semibold">Password code</div>
-                  <div>{course.passwordCode}</div>
                 </div>
               </div>
             </CardContent>

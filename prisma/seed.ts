@@ -59,8 +59,8 @@ async function main() {
       description: 'Learn the basics of effective sales enablement training delivery and best practices.',
       passwordCode: 'INTRO123',
       thumbnailUrl: 'https://via.placeholder.com/400x300?text=Course+Thumbnail',
-      startDate: new Date('2024-01-01'),
-      endDate: new Date('2024-12-31'),
+      startDate: new Date('2026-06-01'),
+      endDate: new Date('2026-06-24'),
     },
   });
 
@@ -76,28 +76,51 @@ async function main() {
 
   console.log('✓ Course admin assigned to course');
 
-  // Create sessions directly under course
-  const session1 = await (prisma as any).session.create({
+  // Create module for sessions
+  const module1 = await (prisma as any).module.create({
     data: {
       courseId: course.id,
+      title: 'Module 1: Fundamentals',
+      description: 'Understand the fundamental concepts',
+      order: 1,
+    },
+  });
+
+  // Create sessions directly under module
+  const session1 = await (prisma as any).session.create({
+    data: {
+      moduleId: module1.id,
       hostId: host.id,
       title: 'Session 1: Getting Started',
       description: 'Learn the basics and get up to speed quickly',
-      date: new Date('2024-02-01T10:00:00'),
+      date: new Date('2026-06-02T10:00:00'),
     },
   });
 
   const session2 = await (prisma as any).session.create({
     data: {
-      courseId: course.id,
+      moduleId: module1.id,
       hostId: host.id,
       title: 'Session 2: Core Concepts',
       description: 'Understand core concepts and principles',
-      date: new Date('2024-02-08T10:00:00'),
+      date: new Date('2026-06-09T10:00:00'),
     },
   });
 
   console.log('✓ Sessions created:', session1.title, session2.title);
+
+  // Add one more session to demonstrate sequential unlock
+  const session3 = await (prisma as any).session.create({
+    data: {
+      moduleId: module1.id,
+      hostId: host.id,
+      title: 'Session 3: Advanced Topics',
+      description: 'Deep dive into advanced concepts and best practices',
+      date: new Date('2026-06-16T10:00:00'),
+    },
+  });
+
+  console.log('✓ Session 3 created:', session3.title);
 
   // Create final assessment
   const finalAssessment = await prisma.finalAssessment.create({
@@ -202,11 +225,18 @@ async function main() {
       },
     });
 
-    const courseSessions = await (prisma as any).session.findMany({ where: { courseId: course.id }, select: { id: true } });
-    if (courseSessions.length > 0) {
+    // Get all sessions from all modules in this course
+    const modules = await (prisma as any).module.findMany({ where: { courseId: course.id }, select: { id: true } });
+    const sessionIds: string[] = [];
+    for (const mod of modules) {
+      const sessions = await (prisma as any).session.findMany({ where: { moduleId: mod.id }, select: { id: true } });
+      sessionIds.push(...sessions.map((s: any) => s.id));
+    }
+    
+    if (sessionIds.length > 0) {
       await (prisma as any).studentSessionProgress.createMany({
-        data: courseSessions.map((session: any) => ({
-          sessionId: session.id,
+        data: sessionIds.map((sessionId: string) => ({
+          sessionId: sessionId,
           studentId: student.id,
           watchedSeconds: 0,
           watchPercent: 0,

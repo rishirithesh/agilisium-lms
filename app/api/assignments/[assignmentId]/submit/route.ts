@@ -65,8 +65,9 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
 
     const buffer = await file.arrayBuffer();
-    const storageKey = `submissions/${params.assignmentId}/${session.user.id}/${Date.now()}`;
-    await uploadFile(storageKey, Buffer.from(buffer), file.type);
+    const safeFileName = encodeURIComponent(file.name || 'submission');
+    const storageKey = `submissions/${params.assignmentId}/${session.user.id}/${Date.now()}-${safeFileName}`;
+    await uploadFile(storageKey, Buffer.from(buffer), file.type || 'application/octet-stream');
 
     const submission = await db.submission.create({
       data: {

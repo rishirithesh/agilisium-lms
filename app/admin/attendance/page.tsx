@@ -12,7 +12,7 @@ export default async function AdminAttendancePage() {
     orderBy: { name: 'asc' },
     include: {
       enrollments: true,
-      certificates: true,
+      achievements: true,
     },
   });
 
@@ -45,9 +45,9 @@ export default async function AdminAttendancePage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Certificates Issued</CardTitle>
+            <CardTitle>Achievements Earned</CardTitle>
           </CardHeader>
-          <CardContent className="text-3xl font-semibold">{courses.reduce((sum, course) => sum + course.certificates.length, 0)}</CardContent>
+          <CardContent className="text-3xl font-semibold">{courses.reduce((sum, course) => sum + course.achievements.length, 0)}</CardContent>
         </Card>
       </div>
 
@@ -68,7 +68,7 @@ export default async function AdminAttendancePage() {
                 <div>
                   <CardTitle>{course.name}</CardTitle>
                   <CardDescription className="text-sm text-slate-500">
-                    {course.enrollments.length} enrolled learner{course.enrollments.length === 1 ? '' : 's'} · {course.certificates.length} certificate{course.certificates.length === 1 ? '' : 's'}
+                    {course.enrollments.length} enrolled learner{course.enrollments.length === 1 ? '' : 's'} · {course.achievements.length} achievement badge{course.achievements.length === 1 ? '' : 's'}
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -85,7 +85,7 @@ export default async function AdminAttendancePage() {
                 </div>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                Export attendance data for the course and examine certificates earned by the enrolled cohort.
+                Export attendance data for the course and examine achievements earned by the enrolled cohort.
               </CardContent>
             </Card>
           ))}

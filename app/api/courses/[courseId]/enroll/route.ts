@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
+import { unlockFirstSessionForCourse } from '@/lib/session-unlock';
 
 interface RouteParams {
   params: {
@@ -16,10 +17,10 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { passwordCode } = body;
+    const { courseCode } = body;
 
-    if (!passwordCode) {
-      return NextResponse.json({ success: false, error: 'Password code is required' }, { status: 400 });
+    if (!courseCode) {
+      return NextResponse.json({ success: false, error: 'Course code is required' }, { status: 400 });
     }
 
     const course = await db.course.findUnique({
@@ -30,8 +31,8 @@ export async function POST(req: Request, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: 'Course not found' }, { status: 404 });
     }
 
-    if (course.passwordCode !== passwordCode) {
-      return NextResponse.json({ success: false, error: 'Invalid course password' }, { status: 403 });
+    if (course.passwordCode !== courseCode) {
+      return NextResponse.json({ success: false, error: 'Invalid course code' }, { status: 403 });
     }
 
     const existing = await db.courseEnrollment.findUnique({
@@ -68,12 +69,13 @@ export async function POST(req: Request, { params }: RouteParams) {
       update: {},
     });
 
-    const courseSessions = await (db as any).session.findMany({ where: { courseId: params.courseId }, select: { id: true } });
+    const courseSessions = await db.session.findMany({ where: { module: { courseId: params.courseId } }, select: { id: true } });
     if (courseSessions.length > 0) {
-      await (db as any).studentSessionProgress.createMany({
-        data: courseSessions.map((courseSession: any) => ({ sessionId: courseSession.id, studentId: session.user.id })),
+      await db.studentSessionProgress.createMany({
+        data: courseSessions.map((courseSession) => ({ sessionId: courseSession.id, studentId: session.user.id })),
         skipDuplicates: true,
       });
+      await unlockFirstSessionForCourse(params.courseId, session.user.id);
     }
 
     return NextResponse.json(

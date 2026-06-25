@@ -13,7 +13,7 @@ interface Props {
 
 export default function CourseEnrollForm({ courseId, enrolled }: Props) {
   const router = useRouter();
-  const [passwordCode, setPasswordCode] = useState('');
+  const [courseCode, setCourseCode] = useState('');
   const [status, setStatus] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,7 +26,7 @@ export default function CourseEnrollForm({ courseId, enrolled }: Props) {
       const response = await fetch(`/api/courses/${courseId}/enroll`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passwordCode }),
+        body: JSON.stringify({ courseCode }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -57,14 +57,14 @@ export default function CourseEnrollForm({ courseId, enrolled }: Props) {
         <p className="text-sm text-muted-foreground">Enter the access code to join the training pathway.</p>
       </div>
       <div>
-        <Label htmlFor="passwordCode">Course access code</Label>
+        <Label htmlFor="courseCode">Course access code</Label>
         <Input
-          id="passwordCode"
-          name="passwordCode"
-          value={passwordCode}
-          onChange={(event) => setPasswordCode(event.target.value)}
+          id="courseCode"
+          name="courseCode"
+          value={courseCode}
+          onChange={(event) => setCourseCode(event.target.value)}
           required
-          placeholder="Enter the course password"
+          placeholder="Enter the course access code"
         />
       </div>
       <div className="flex items-center justify-between gap-4 pt-2">

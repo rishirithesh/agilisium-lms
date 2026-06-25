@@ -9,7 +9,7 @@ type ProfileUser = {
   role?: string | null;
   createdAt?: string | Date | null;
   courseEnrollments?: Array<{ course?: { name?: string } }> | null;
-  certificates?: Array<{ course?: { name?: string } }> | null;
+  achievements?: Array<{ course?: { name?: string } }> | null;
   hostedSessions?: any[] | null;
 };
 
@@ -59,7 +59,7 @@ export function ProfilePageContent({ user }: { user: ProfileUser }) {
             </p>
             {user.role === 'STUDENT' && (
               <p className="text-slate-600">
-                As a student, enroll in published pathways from the catalog and complete courses to earn certificates.
+                As a student, enroll in published pathways from the catalog and complete courses to earn achievement badges.
               </p>
             )}
             {user.role === 'SESSION_HOST' && (
@@ -95,12 +95,12 @@ export function ProfilePageContent({ user }: { user: ProfileUser }) {
                 </div>
               )}
 
-              {user.certificates && user.certificates.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <div className="font-semibold flex items-center gap-2">
-                    <Award className="h-4 w-4" /> Certificates earned
-                  </div>
-                  <div className="mt-2 text-lg font-semibold">{user.certificates.length}</div>
+{user.achievements && user.achievements.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="font-semibold flex items-center gap-2">
+                  <Award className="h-4 w-4" /> Achievements earned
+                </div>
+                <div className="mt-2 text-lg font-semibold">{user.achievements.length}</div>
                 </div>
               )}
 
@@ -134,7 +134,7 @@ export function ProfilePageContent({ user }: { user: ProfileUser }) {
               ) : user.role === 'COURSE_ADMIN' ? (
                 <p>Check the course admin dashboard for content publishing and module management tools.</p>
               ) : (
-                <p>Use the admin panel to manage users, track platform activity, and verify certificate issuance.</p>
+                <p>Use the admin panel to manage users, track platform activity, and verify achievement issuance.</p>
               )}
             </CardContent>
           </Card>

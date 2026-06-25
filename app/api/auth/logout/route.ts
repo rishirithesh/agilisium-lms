@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   try {
-    await signOut({ redirect: false });
+    // Use NextAuth signOut server action to clear session/cookies.
+    // Call with no options so it performs sign-out without attempting a redirect here.
+    await signOut();
     return NextResponse.json(
       { success: true, message: 'Logged out successfully' },
       { status: 200 },

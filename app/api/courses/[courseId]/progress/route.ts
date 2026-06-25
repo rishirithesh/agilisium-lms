@@ -49,7 +49,7 @@ export async function GET(req: Request, { params }: RouteParams) {
       },
     });
 
-    const certificate = await db.certificate.findFirst({
+    const achievement = await db.achievement.findFirst({
       where: {
         courseId: params.courseId,
         studentId: session.user.id,
@@ -62,8 +62,9 @@ export async function GET(req: Request, { params }: RouteParams) {
         data: {
           ...progress,
           courseStatus: courseCompletion?.status,
-          certificateId: certificate?.id,
-          hasCertificate: !!certificate && !certificate.revokedAt,
+          achievementId: achievement?.id,
+          hasAchievement: !!achievement,
+          badgeUrl: achievement?.badgeUrl ?? null,
           totalSessions,
           completedSessions,
           overallProgress: Math.round(

@@ -66,7 +66,8 @@ export async function POST(req: Request) {
 
     const description = (formData.get('description') as string) || '';
     const buffer = await file.arrayBuffer();
-    const storageKey = `assignments/${sessionId}/${Date.now()}-${file.name}`;
+    const safeFileName = encodeURIComponent(file.name || 'assignment');
+    const storageKey = `assignments/${sessionId}/${Date.now()}-${safeFileName}`;
     await uploadFile(storageKey, Buffer.from(buffer), file.type || 'application/octet-stream');
 
     const assignment = await db.assignment.create({

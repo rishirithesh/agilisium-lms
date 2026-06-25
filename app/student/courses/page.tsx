@@ -8,9 +8,10 @@ import { GraduationCap } from 'lucide-react';
 export const dynamic = 'force-dynamic';
 
 export default async function StudentCoursesPage() {
+  // Note: We explicitly do NOT select passwordCode - it should never be shown to students
   const courses = await db.course.findMany({
     orderBy: { createdAt: 'desc' },
-    select: { id: true, name: true, description: true, thumbnailUrl: true, passwordCode: true, startDate: true, endDate: true },
+    select: { id: true, name: true, description: true, thumbnailUrl: true, startDate: true, endDate: true },
   });
 
   return (
@@ -18,7 +19,7 @@ export default async function StudentCoursesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Course Catalog</h1>
-          <p className="text-sm text-muted-foreground">Browse available training pathways and enroll using the course access code.</p>
+          <p className="text-sm text-muted-foreground">Browse available training pathways and enroll in courses that interest you.</p>
         </div>
       </div>
 
@@ -33,9 +34,6 @@ export default async function StudentCoursesPage() {
               <CardTitle className="text-lg line-clamp-1">{course.name}</CardTitle>
               <CardDescription className="line-clamp-2 text-xs">{course.description}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="text-xs text-muted-foreground">Course access code: {course.passwordCode}</div>
-            </CardContent>
             <div className="p-4 bg-slate-50 border-t rounded-b-xl">
               <Button asChild variant="outline" className="w-full">
                 <Link href={`/student/courses/${course.id}`}>View details</Link>

@@ -116,9 +116,9 @@ export default async function RoleSidebar({ role }: { role: Role }) {
         <form
           action={async () => {
             'use server';
-            // Clear the session by calling signOut with redirect
-            // This invalidates the NextAuth session and cookies
-            await signOut({ redirectTo: '/login' });
+            // Clear the session by calling signOut with redirect.
+            // Return the signOut result so the action can follow the redirect.
+            return await signOut({ redirectTo: '/login' });
           }}
         >
           <Button variant="ghost" className="w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive">

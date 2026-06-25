@@ -16,7 +16,7 @@ export default async function CourseAdminProfilePage() {
     where: { id: session.user.id },
     include: {
       courseEnrollments: { include: { course: true } },
-      certificates: { include: { course: true } },
+      achievements: { include: { course: true } },
       hostedSessions: {
         include: {
             module: {

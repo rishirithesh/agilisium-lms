@@ -199,6 +199,39 @@ Course
 - CSV bulk upload
 - Automatic parsing
 - Calendar view
+## Testing (Quick Guide)
+
+Prerequisites:
+- Docker Desktop (for MinIO)
+- Node.js 18+ and npm
+- PostgreSQL and Redis configured per `.env` files
+
+Start services (MinIO) with Docker Compose:
+```bash
+docker compose up -d minio
+```
+
+Environment (.env): ensure MinIO variables are set:
+- `STORAGE_TYPE=minio`
+- `STORAGE_ENDPOINT` (e.g. `http://127.0.0.1:9000` or `http://host.docker.internal:9000`)
+- `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`
+
+Run the app in development:
+```bash
+npm install
+npm run dev
+```
+
+Manual testing checklist:
+- Login: open `/login` and sign in as `admin@agilisium.com`.
+- Logout: Use the Sign Out button in the sidebar — session should clear and redirect to `/login`.
+- Course creation: Create a course under Course Admin → Create Course.
+- Video upload: In Session Host → Upload Video, upload an MP4; verify the file appears in MinIO console and the app shows the video in session.
+- Video streaming: As a Student, navigate to the session page and confirm video playback starts (streaming, not prompting file download).
+- Email notifications: On successful upload, check configured SMTP inbox for notification emails.
+
+Expected outcomes: login/logout succeed, uploaded files stored in MinIO, streaming works, and emails are sent for uploads.
+
 - Monthly statistics
 - Export to Excel/PDF
 

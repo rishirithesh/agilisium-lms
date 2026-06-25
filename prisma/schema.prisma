@@ -56,6 +56,7 @@ model User {
   assessmentSubmissions      AssessmentSubmission[]
   finalAssessmentSubmissions FinalAssessmentSubmission[]
   certificates               Certificate[]
+  achievements               Achievement[]
   activityLogs               ActivityLog[]
   auditLogs                  AuditLog[]                  @relation("AuditUser")
   actionLogs                 AuditLog[]                  @relation("AuditActor")
@@ -81,6 +82,7 @@ model Course {
   studentProgress       StudentProgress[]
   finalAssessment       FinalAssessment?
   certificates          Certificate[]
+  achievements          Achievement[]
   attendanceCalendars   AttendanceCalendar[]
   courseAdmins          CourseAdmin[]      @relation("CourseToAdmin")
 }
@@ -132,6 +134,8 @@ model StudentSessionProgress {
   assessmentPercent Float    @default(0)
   isCompleted       Boolean  @default(false)
   completedAt       DateTime?
+  unlockedAt        DateTime?  // When session becomes available (null = not yet unlocked)
+  expiresAt         DateTime?  // When session becomes inaccessible (7 days from unlockedAt)
   updatedAt         DateTime @updatedAt
 
   @@unique([sessionId, studentId])
@@ -308,6 +312,22 @@ model FinalAssessmentSubmission {
   createdAt         DateTime         @default(now())
 
   @@index([finalAssessmentId])
+  @@index([studentId])
+}
+
+model Achievement {
+  id              String   @id @default(uuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  completionDate  DateTime @default(now())
+  finalScore      Int
+  badgeUrl        String?  @default("https://via.placeholder.com/100x100?text=Achievement+Badge")
+  createdAt       DateTime @default(now())
+
+  @@unique([courseId, studentId])
+  @@index([courseId])
   @@index([studentId])
 }
 

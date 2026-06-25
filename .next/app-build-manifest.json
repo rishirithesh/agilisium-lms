@@ -1,9 +1,9 @@
 {
   "pages": {
-    "/login/page": [
+    "/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/login/page.js"
+      "static/chunks/app/page.js"
     ],
     "/layout": [
       "static/chunks/webpack.js",
@@ -21,45 +21,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/student/layout.js"
     ],
-    "/student/courses/[courseId]/page": [
+    "/login/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/student/courses/[courseId]/page.js"
-    ],
-    "/student/courses/[courseId]/sessions/[sessionId]/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/student/courses/[courseId]/sessions/[sessionId]/page.js"
-    ],
-    "/course-admin/dashboard/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/dashboard/page.js"
-    ],
-    "/course-admin/layout": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/layout.js"
-    ],
-    "/course-admin/courses/[courseId]/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/courses/[courseId]/page.js"
-    ],
-    "/course-admin/courses/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/courses/page.js"
-    ],
-    "/course-admin/assessments/review/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/assessments/review/page.js"
-    ],
-    "/course-admin/certificates/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/course-admin/certificates/page.js"
+      "static/chunks/app/login/page.js"
     ]
   }
 }

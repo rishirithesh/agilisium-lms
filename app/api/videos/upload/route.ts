@@ -74,8 +74,9 @@ export async function POST(req: Request) {
 
     // Upload to storage
     const buffer = await file.arrayBuffer();
-    const storageKey = `videos/${sessionId}/${Date.now()}-${file.name}`;
-    await uploadFile(storageKey, Buffer.from(buffer), file.type);
+    const safeFileName = encodeURIComponent(file.name || 'upload');
+    const storageKey = `videos/${sessionId}/${Date.now()}-${safeFileName}`;
+    await uploadFile(storageKey, Buffer.from(buffer), file.type || 'application/octet-stream');
 
     // Calculate expiry date
     const expiresAt = new Date();

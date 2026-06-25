@@ -10,6 +10,10 @@ interface TimelineSession {
   video: { id: string } | null;
   assignments: { id: string }[];
   assessments: { id: string }[];
+  accessible?: boolean;
+  unlocked?: boolean;
+  expired?: boolean;
+  expiresAt?: Date | null;
 }
 
 interface CourseSessionTimelineProps {
@@ -42,6 +46,17 @@ export function CourseSessionTimeline({ courseId, sessions, enrolled }: CourseSe
         {sessions.length > 0 ? (
           sessions.map((session) => {
             const upcoming = session.date.getTime() > now.getTime();
+            const accessible = session.accessible ?? false;
+            const expired = session.expired ?? false;
+            const locked = enrolled && !accessible && !expired;
+
+            const statusBadge = !enrolled
+              ? { label: 'Locked', variant: 'default' as const }
+              : accessible
+                ? { label: 'Available', variant: 'success' as const }
+                : expired
+                  ? { label: 'Expired', variant: 'warning' as const }
+                  : { label: 'Locked', variant: 'warning' as const };
 
             return (
               <article key={session.id} className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 p-6 shadow-sm">
@@ -53,9 +68,7 @@ export function CourseSessionTimeline({ courseId, sessions, enrolled }: CourseSe
                     <h3 className="mt-2 text-xl font-semibold leading-tight text-slate-900">{session.title}</h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={upcoming ? 'warning' : 'success'}>
-                      {upcoming ? 'Upcoming' : 'Available'}
-                    </Badge>
+                    <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                     {session.video ? (
                       <Badge variant="secondary">Video ready</Badge>
                     ) : (
@@ -77,12 +90,18 @@ export function CourseSessionTimeline({ courseId, sessions, enrolled }: CourseSe
 
                 <div className="mt-4 text-sm text-slate-600">
                   {enrolled ? (
-                    'This session is part of your active course roadmap. You can access materials once available.'
+                    accessible ? (
+                      session.expiresAt ? `This session is unlocked until ${format(session.expiresAt, 'MMM d, yyyy')}.` : 'This session is available for you to review.'
+                    ) : expired ? (
+                      'This session access window has expired. Contact your administrator to request a reset.'
+                    ) : (
+                      'This session is locked until you complete the previous unlocked session.'
+                    )
                   ) : (
                     'Enroll to unlock session content, watch recordings, and complete deadlines on time.'
                   )}
                 </div>
-                {enrolled && session.video ? (
+                {enrolled && accessible && session.video ? (
                   <div className="mt-4">
                     <Link
                       href={`/student/courses/${courseId}/sessions/${session.id}`}

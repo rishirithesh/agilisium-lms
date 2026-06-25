@@ -6,11 +6,11 @@ import { Users, BookOpen, Video, Award, ClipboardCheck, FileText } from 'lucide-
 export const dynamic = 'force-dynamic';
 
 export default async function AdminAnalyticsPage() {
-  const [totalUsers, totalCourses, totalSessions, totalCertificates, totalAttendanceRecords, totalAssessmentSubmissions] = await Promise.all([
+  const [totalUsers, totalCourses, totalSessions, totalAchievements, totalAttendanceRecords, totalAssessmentSubmissions] = await Promise.all([
     db.user.count(),
     db.course.count(),
     db.session.count(),
-    db.certificate.count({ where: { revokedAt: null } }),
+    db.achievement.count(),
     db.attendanceRecord.count(),
     db.assessmentSubmission.count(),
   ]);
@@ -52,11 +52,11 @@ export default async function AdminAnalyticsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Certificates Issued</CardTitle>
+            <CardTitle>Achievements Earned</CardTitle>
           </CardHeader>
           <CardContent className="flex items-center gap-3 text-3xl font-semibold">
             <Award className="h-6 w-6 text-primary" />
-            {totalCertificates}
+            {totalAchievements}
           </CardContent>
         </Card>
         <Card>
@@ -82,7 +82,7 @@ export default async function AdminAnalyticsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Quick insights</CardTitle>
-          <CardDescription>These numbers reflect onboarding trends, learner activity, course reach, and certificate distribution.</CardDescription>
+          <CardDescription>These numbers reflect onboarding trends, learner activity, course reach, and achievement distribution.</CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-slate-600">
           This page provides a high-level overview of platform growth and training operations. Drill into course and report pages to export raw datasets.

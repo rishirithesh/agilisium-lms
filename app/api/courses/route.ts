@@ -46,7 +46,7 @@ export async function GET(req: Request) {
         }),
       ]);
     } else if (userRole === 'STUDENT') {
-      // Students see enrolled courses
+      // Students see enrolled courses (without passwordCode)
       [courses, total] = await Promise.all([
         db.course.findMany({
           where: {
@@ -64,6 +64,7 @@ export async function GET(req: Request) {
             },
             finalAssessment: true,
             studentProgress: { where: { studentId: session.user.id } },
+            // Note: We explicitly do NOT include passwordCode for students
           },
           orderBy: { createdAt: 'desc' },
         }),
@@ -74,6 +75,11 @@ export async function GET(req: Request) {
           },
         }),
       ]);
+      // Remove passwordCode from response if it was somehow included
+      courses = courses.map((course: any) => {
+        const { passwordCode, ...courseWithoutCode } = course;
+        return courseWithoutCode;
+      });
     } else {
       // Course admins and session hosts see their courses
       [courses, total] = await Promise.all([

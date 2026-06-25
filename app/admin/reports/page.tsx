@@ -12,11 +12,11 @@ export default async function AdminReportsPage() {
     orderBy: { name: 'asc' },
     include: {
       enrollments: true,
-      certificates: true,
+      achievements: true,
     },
   });
 
-  const totalCertificates = await db.certificate.count({ where: { revokedAt: null } });
+  const totalCertificates = await db.achievement.count();
   const totalEnrollments = await db.courseEnrollment.count();
 
   return (
@@ -24,11 +24,11 @@ export default async function AdminReportsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Reports & Exports</h1>
-          <p className="text-sm text-muted-foreground">Download attendance and certificate datasets for audit, compliance, and training analytics.</p>
+          <p className="text-sm text-muted-foreground">Download attendance and achievement datasets for audit, compliance, and training analytics.</p>
         </div>
         <Button asChild>
           <Link href="/admin/certificates" className="text-sm">
-            <Award className="mr-2 h-4 w-4" /> View Certificates
+            <Award className="mr-2 h-4 w-4" /> View Achievements
           </Link>
         </Button>
       </div>
@@ -36,8 +36,8 @@ export default async function AdminReportsPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Total Certificates</CardTitle>
-            <CardDescription>Valid certificates currently in the system.</CardDescription>
+            <CardTitle>Total Achievements</CardTitle>
+            <CardDescription>Achievement badges earned by learners.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold">{totalCertificates}</div>
@@ -58,7 +58,7 @@ export default async function AdminReportsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Course Export Matrix</CardTitle>
-            <CardDescription>Download attendance exports for each course and review certificate issuance counts.</CardDescription>
+            <CardDescription>Download attendance exports for each course and review achievement award counts.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {courses.length === 0 ? (
@@ -71,7 +71,7 @@ export default async function AdminReportsPage() {
                   <div key={course.id} className="rounded-3xl border border-slate-200 bg-slate-50 p-4 sm:flex sm:items-center sm:justify-between">
                     <div>
                       <div className="font-semibold">{course.name}</div>
-                      <div className="text-xs text-slate-500">Enrollments: {course.enrollments.length} · Certificates: {course.certificates.length}</div>
+                      <div className="text-xs text-slate-500">Enrollments: {course.enrollments.length} · Achievements: {course.achievements.length}</div>
                     </div>
                     <div className="mt-3 flex gap-2 sm:mt-0">
                       <Button asChild size="sm">

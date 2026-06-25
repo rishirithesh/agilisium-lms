@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
 export async function sendEmailNotification(to: string, subject: string, body: string) {
   try {
     await transporter.sendMail({
-      from: process.env.SMTP_FROM || 'lms-noreply@agilisium.com',
+      from: process.env.SMTP_FROM || 'rishi2470003@ssn.edu.in',
       to,
       subject,
       text: body,

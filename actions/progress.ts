@@ -3,6 +3,7 @@
 import { db } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { unlockFirstSessionForCourse, unlockNextSessionOnCompletion } from '@/lib/session-unlock';
 
 const MINIMUM_VIDEO_COMPLETION_PERCENT = 90;
 
@@ -198,12 +199,16 @@ export async function selfEnrollInCourseTrack(courseId: string, securityCode: st
         })
       : [];
 
+    // Create session progress records but DO NOT unlock them yet
     if (courseSessions.length > 0) {
       await db.studentSessionProgress.createMany({
         data: courseSessions.map((session) => ({ sessionId: session.id, studentId: userId })),
         skipDuplicates: true,
       });
     }
+
+    // Now unlock only the first session
+    await unlockFirstSessionForCourse(courseId, userId);
 
     revalidatePath('/student/dashboard');
     return { success: `Successfully enrolled in: ${courseTarget.name}` };
@@ -270,6 +275,11 @@ export async function updateVideoPlaybackTelemetry(videoId: string, watchedSecon
       },
     });
 
+    // If session just completed, unlock the next session
+    if (metrics.isCompleted && !existingProgress?.isCompleted) {
+      await unlockNextSessionOnCompletion(sessionId, userId);
+    }
+
     await updateStudentCourseProgress(courseId, userId);
     revalidatePath('/student/dashboard');
 
@@ -296,6 +306,7 @@ export async function refreshSessionProgressForStudent(sessionId: string, studen
 
     const courseId = sessionRecord.module.courseId;
     const existingProgress = await getSessionProgress(sessionId, studentId);
+    
     await db.studentSessionProgress.upsert({
       where: { sessionId_studentId: { sessionId, studentId } },
       create: {
@@ -316,6 +327,11 @@ export async function refreshSessionProgressForStudent(sessionId: string, studen
       },
     });
 
+    // If session just completed, unlock the next session
+    if (metrics.isCompleted && !existingProgress?.isCompleted) {
+      await unlockNextSessionOnCompletion(sessionId, studentId);
+    }
+
     await updateStudentCourseProgress(courseId, studentId);
 
     return { success: true };
@@ -332,5 +348,37 @@ export async function submitAssessmentAttemptAnswers(courseId: string, answers: 
     return { success: 'Submitted via API.' };
   } catch (error: any) {
     return { error: error.message || 'Submission failed.' };
+  }
+}
+
+export async function createAchievementOnCourseCompletion(courseId: string, studentId: string, finalScore: number) {
+  try {
+    // Check if student has already earned this achievement
+    const existingAchievement = await db.achievement.findUnique({
+      where: { courseId_studentId: { courseId, studentId } },
+    });
+
+    if (existingAchievement) {
+      return { success: false, message: 'Achievement already exists for this course' };
+    }
+
+    // Create new achievement
+    const achievement = await db.achievement.create({
+      data: {
+        courseId,
+        studentId,
+        completionDate: new Date(),
+        finalScore,
+        badgeUrl: 'https://via.placeholder.com/100x100?text=Achievement+Badge',
+      },
+      include: {
+        course: { select: { name: true } },
+        student: { select: { name: true } },
+      },
+    });
+
+    return { success: true, data: achievement };
+  } catch (error: any) {
+    return { error: error.message || 'Failed to create achievement.' };
   }
 }

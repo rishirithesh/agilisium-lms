@@ -20,7 +20,7 @@ export default async function ProfilePage() {
     where: { id: session.user.id },
     include: {
       courseEnrollments: { include: { course: true } },
-      certificates: { include: { course: true } },
+      achievements: { include: { course: true } },
       hostedSessions: {
         include: {
             module: {
@@ -82,7 +82,7 @@ export default async function ProfilePage() {
             </p>
             {user.role === 'STUDENT' && (
               <p className="text-slate-600">
-                As a student, enroll in published pathways from the catalog and complete courses to earn certificates.
+                As a student, enroll in published pathways from the catalog and complete courses to earn achievement badges.
               </p>
             )}
             {user.role === 'SESSION_HOST' && (
@@ -118,12 +118,12 @@ export default async function ProfilePage() {
                 </div>
               )}
 
-              {user.certificates.length > 0 && (
+              {user.achievements.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="font-semibold flex items-center gap-2">
-                    <Award className="h-4 w-4" /> Certificates earned
+                    <Award className="h-4 w-4" /> Achievements earned
                   </div>
-                  <div className="mt-2 text-lg font-semibold">{user.certificates.length}</div>
+                  <div className="mt-2 text-lg font-semibold">{user.achievements.length}</div>
                 </div>
               )}
 
@@ -157,7 +157,7 @@ export default async function ProfilePage() {
               ) : user.role === 'COURSE_ADMIN' ? (
                 <p>Check the course admin dashboard for content publishing and module management tools.</p>
               ) : (
-                <p>Use the admin panel to manage users, track platform activity, and verify certificate issuance.</p>
+                <p>Use the admin panel to manage users, track platform activity, and verify achievement issuance.</p>
               )}
             </CardContent>
           </Card>
@@ -173,11 +173,11 @@ export default async function ProfilePage() {
             </CardHeader>
           </Card>
         )}
-        {user.certificates.length > 0 && (
+        {user.achievements.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Latest certificate</CardTitle>
-              <CardDescription>{user.certificates[0].course.name}</CardDescription>
+              <CardTitle>Latest achievement</CardTitle>
+              <CardDescription>{user.achievements[0].course.name}</CardDescription>
             </CardHeader>
           </Card>
         )}

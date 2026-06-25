@@ -35,7 +35,7 @@ export default async function StudentDashboardPage() {
               }
             }
           },
-          certificates: {
+          achievements: {
             where: { studentId: userId }
           }
         }
@@ -62,8 +62,8 @@ export default async function StudentDashboardPage() {
       }
     }
 
-    const isCertified = (course.certificates || []).length > 0;
-    const progressValue = isCertified ? 100 : avgWatchPercent;
+    const hasAchievement = (course.achievements || []).length > 0;
+    const progressValue = hasAchievement ? 100 : avgWatchPercent;
 
     enriched.push({ enrollment: enr, course, progressValue });
   }
@@ -104,7 +104,7 @@ export default async function StudentDashboardPage() {
               <CardFooter className="bg-slate-50/50 border-t p-4 rounded-b-xl flex justify-between items-center">
                 {progressValue >= 100 ? (
                   <span className="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded flex items-center gap-1">
-                    <Award className="h-3.5 w-3.5" /> Qualified
+                    <Award className="h-3.5 w-3.5" /> Achievement earned
                   </span>
                 ) : (
                   <span className="text-xs text-amber-600 font-medium">In Progress</span>

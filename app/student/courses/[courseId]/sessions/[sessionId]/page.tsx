@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { notFound, redirect } from 'next/navigation';
 import { getDownloadUrl } from '@/lib/storage';
+import { canAccessSession } from '@/lib/session-unlock';
 import { VideoPlayer } from '@/components/course/video-player';
 import AssignmentSubmissionForm from '@/components/student/assignment-submission-form';
 import AssessmentSubmissionForm from '@/components/student/assessment-submission-form';
@@ -77,6 +78,13 @@ export default async function SessionVideoPage({ params }: SessionVideoPageProps
 
   if (userRole === 'STUDENT' && !isEnrolled) {
     redirect(`/student/courses/${params.courseId}`);
+  }
+
+  if (userRole === 'STUDENT') {
+    const accessible = await canAccessSession(params.sessionId, userSession.user.id);
+    if (!accessible) {
+      redirect(`/student/courses/${params.courseId}`);
+    }
   }
 
   const videoExpired = sessionRecord.video ? new Date() > sessionRecord.video.expiresAt : false;
